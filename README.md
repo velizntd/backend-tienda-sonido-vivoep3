@@ -92,27 +92,15 @@ git pull origin evaluacion-3
 
 ## Configuración MySQL
 
-Ingresar a MySQL como administrador y ejecutar:
+Cada microservicio crea su propia base al iniciar (`createDatabaseIfNotExist=true` en `spring.datasource.url`) y Flyway crea sus tablas.
+Solo hay que crear una vez por computador el usuario `sonidovivo_app`. Con Laragon encendido, `scripts/configurar-entorno.ps1` lo crea automáticamente.
+Sin Laragon, ingresar a MySQL como administrador y ejecutar:
 
 ```sql
-CREATE DATABASE IF NOT EXISTS sonidovivo_usuarios CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS sonidovivo_registro CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS sonidovivo_productos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS sonidovivo_carrito CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS sonidovivo_contacto CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS sonidovivo_novedades CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE DATABASE IF NOT EXISTS sonidovivo_blogs CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
-CREATE USER 'sonidovivo_app'@'localhost'
+CREATE USER IF NOT EXISTS 'sonidovivo_app'@'localhost'
 IDENTIFIED BY 'REEMPLAZAR_PASSWORD';
 
-GRANT ALL PRIVILEGES ON sonidovivo_usuarios.* TO 'sonidovivo_app'@'localhost';
-GRANT ALL PRIVILEGES ON sonidovivo_registro.* TO 'sonidovivo_app'@'localhost';
-GRANT ALL PRIVILEGES ON sonidovivo_productos.* TO 'sonidovivo_app'@'localhost';
-GRANT ALL PRIVILEGES ON sonidovivo_carrito.* TO 'sonidovivo_app'@'localhost';
-GRANT ALL PRIVILEGES ON sonidovivo_contacto.* TO 'sonidovivo_app'@'localhost';
-GRANT ALL PRIVILEGES ON sonidovivo_novedades.* TO 'sonidovivo_app'@'localhost';
-GRANT ALL PRIVILEGES ON sonidovivo_blogs.* TO 'sonidovivo_app'@'localhost';
+GRANT ALL PRIVILEGES ON `sonidovivo%`.* TO 'sonidovivo_app'@'localhost';
 ```
 
 Reemplazar REEMPLAZAR_PASSWORD por una contraseña local segura.

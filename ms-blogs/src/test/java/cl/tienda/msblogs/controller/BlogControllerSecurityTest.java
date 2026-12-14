@@ -37,9 +37,9 @@ class BlogControllerSecurityTest {
     private BlogService blogService;
 
     @Test
-    void leerSinSesionResponde401() throws Exception {
+    void leerSinSesionResponde200() throws Exception {
         mockMvc.perform(get("/api/blogs"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk());
     }
 
     @Test

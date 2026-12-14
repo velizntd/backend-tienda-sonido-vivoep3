@@ -57,7 +57,7 @@ private String claveInterna;
                     "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.GET,
                     "/api/productos/**", "/api/categorias/**")
-                    .hasAnyRole("cliente", "vendedor", "administrador")
+                    .permitAll()
                 .requestMatchers("/api/productos/**",
                     "/api/categorias/**").hasRole("administrador")
                 .anyRequest().denyAll())

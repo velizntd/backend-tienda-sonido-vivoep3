@@ -22,10 +22,6 @@ CREATE TABLE pedidos (
     CONSTRAINT pk_pedidos
         PRIMARY KEY (id),
 
-    CONSTRAINT fk_pedidos_usuario
-        FOREIGN KEY (usuario_id)
-        REFERENCES usuarios(id),
-
     CONSTRAINT chk_pedidos_estado
         CHECK (
             estado IN (

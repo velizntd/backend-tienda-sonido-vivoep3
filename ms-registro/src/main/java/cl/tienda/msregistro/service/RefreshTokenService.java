@@ -13,12 +13,12 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import cl.tienda.msregistro.client.UsuariosClient;
 import cl.tienda.msregistro.dto.LoginResponse;
+import cl.tienda.msregistro.dto.UsuarioInterno;
 import cl.tienda.msregistro.exception.CredencialesInvalidasException;
 import cl.tienda.msregistro.model.RefreshToken;
-import cl.tienda.msregistro.model.Usuario;
 import cl.tienda.msregistro.repository.RefreshTokenRepository;
-import cl.tienda.msregistro.repository.UsuarioRepository;
 
 @Service
 public class RefreshTokenService {
@@ -28,34 +28,34 @@ public class RefreshTokenService {
     private final SecureRandom secureRandom = new SecureRandom();
 
     private final RefreshTokenRepository refreshTokenRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final UsuariosClient usuariosClient;
     private final JwtService jwtService;
 
     public RefreshTokenService(
             RefreshTokenRepository refreshTokenRepository,
-            UsuarioRepository usuarioRepository,
+            UsuariosClient usuariosClient,
             JwtService jwtService) {
 
         this.refreshTokenRepository = refreshTokenRepository;
-        this.usuarioRepository = usuarioRepository;
+        this.usuariosClient = usuariosClient;
         this.jwtService = jwtService;
     }
 
     @Transactional
     public String generarToken(String usuarioId) {
 
-        Usuario usuario = usuarioRepository
-                .findById(usuarioId)
+        UsuarioInterno usuario = usuariosClient
+                .buscarPorId(usuarioId)
                 .orElseThrow(CredencialesInvalidasException::new);
 
-        if (!usuario.isActivo()) {
+        if (!usuario.activo()) {
             throw new CredencialesInvalidasException();
         }
 
-        return crearToken(usuario);
+        return crearToken(usuario.id());
     }
 
-    private String crearToken(Usuario usuario) {
+    private String crearToken(String usuarioId) {
 
         byte[] bytes = new byte[32];
 
@@ -70,7 +70,7 @@ public class RefreshTokenService {
         RefreshToken refreshToken = new RefreshToken();
 
         refreshToken.setId(UUID.randomUUID().toString());
-        refreshToken.setUsuario(usuario);
+        refreshToken.setUsuarioId(usuarioId);
         refreshToken.setTokenHash(calcularHash(tokenOriginal));
         refreshToken.setFechaCreacion(ahora);
         refreshToken.setFechaExpiracion(
@@ -101,9 +101,11 @@ public class RefreshTokenService {
             throw new CredencialesInvalidasException();
         }
 
-        Usuario usuario = token.getUsuario();
+        UsuarioInterno usuario = usuariosClient
+                .buscarPorId(token.getUsuarioId())
+                .orElseThrow(CredencialesInvalidasException::new);
 
-        if (!usuario.isActivo()) {
+        if (!usuario.activo()) {
             throw new CredencialesInvalidasException();
         }
 
@@ -111,18 +113,18 @@ public class RefreshTokenService {
 
         refreshTokenRepository.save(token);
 
-        String nuevoRefreshToken = crearToken(usuario);
+        String nuevoRefreshToken = crearToken(usuario.id());
 
         String nuevoAccessToken = jwtService.generarToken(
-                usuario.getId(),
-                usuario.getRol());
+                usuario.id(),
+                usuario.rol());
 
         LoginResponse respuesta = new LoginResponse(
                 nuevoAccessToken,
                 "Bearer",
                 900,
-                usuario.getId(),
-                usuario.getRol());
+                usuario.id(),
+                usuario.rol());
 
         return new SesionRenovada(
                 respuesta,

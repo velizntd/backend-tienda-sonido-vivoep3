@@ -45,12 +45,16 @@ API Gateway (8080) <--> Eureka Server (8761)
     +-- ms-blogs     (8087)
               |
         MySQL (3306)
-          sonidovivo
+          sonidovivo_productos, sonidovivo_novedades,
+          sonidovivo_contacto, sonidovivo_carrito,
+          sonidovivo_usuarios, sonidovivo_registro,
+          sonidovivo_blogs
 ```
 
 El frontend consume las APIs mediante el Gateway.
 Eureka permite descubrir las instancias de los microservicios.
-Cada microservicio administra sus propias tablas.
+Cada microservicio tiene su propia base de datos y no accede a las tablas de otro.
+ms-registro obtiene y registra usuarios llamando a ms-usuarios por REST con la cabecera X-Internal-Service-Key.
 
 ## Microservicios y responsables
 
@@ -88,18 +92,15 @@ git pull origin evaluacion-3
 
 ## Configuración MySQL
 
-Ingresar a MySQL como administrador y ejecutar:
+Cada microservicio crea su propia base al iniciar (`createDatabaseIfNotExist=true` en `spring.datasource.url`) y Flyway crea sus tablas.
+Solo hay que crear una vez por computador el usuario `sonidovivo_app`. Con Laragon encendido, `scripts/configurar-entorno.ps1` lo crea automáticamente.
+Sin Laragon, ingresar a MySQL como administrador y ejecutar:
 
 ```sql
-CREATE DATABASE IF NOT EXISTS sonidovivo
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci;
-
-CREATE USER 'sonidovivo_app'@'localhost'
+CREATE USER IF NOT EXISTS 'sonidovivo_app'@'localhost'
 IDENTIFIED BY 'REEMPLAZAR_PASSWORD';
 
-GRANT ALL PRIVILEGES ON sonidovivo.*
-TO 'sonidovivo_app'@'localhost';
+GRANT ALL PRIVILEGES ON `sonidovivo%`.* TO 'sonidovivo_app'@'localhost';
 ```
 
 Reemplazar REEMPLAZAR_PASSWORD por una contraseña local segura.
@@ -198,19 +199,19 @@ Swagger mostrará las operaciones cuando se implementen los controladores.
 
 ## Persistencia y Flyway
 
-Base de datos: sonidovivo.
+Cada servicio tiene su propia base de datos con su historial Flyway en la tabla flyway_schema_history.
 
-Cada servicio dispone de un historial de migraciones independiente.
-
-| Servicio | Historial Flyway | Tablas de negocio propuestas |
+| Servicio | Base de datos | Tablas de negocio |
 |---|---|---|
-| Productos | flyway_productos | productos, categorias |
-| Novedades | flyway_novedades | novedades |
-| Contacto | flyway_contacto | contactos |
-| Carrito | flyway_carrito | carritos, detalle_carrito, pedidos, detalle_pedido |
-| Usuarios | flyway_usuarios | usuarios |
-| Registro | flyway_registro | refresh_tokens |
-| Blogs | flyway_blogs | blogs |
+| Productos | sonidovivo_productos | productos, categorias, descuentos_stock |
+| Novedades | sonidovivo_novedades | novedades |
+| Contacto | sonidovivo_contacto | contactos |
+| Carrito | sonidovivo_carrito | carritos, detalle_carrito, pedidos, detalle_pedido |
+| Usuarios | sonidovivo_usuarios | usuarios |
+| Registro | sonidovivo_registro | refresh_tokens |
+| Blogs | sonidovivo_blogs | blogs, blog_secciones |
+
+Las columnas usuario_id de carrito, pedidos y refresh_tokens no tienen clave foránea porque la tabla usuarios pertenece a otra base.
 
 Reglas:
 

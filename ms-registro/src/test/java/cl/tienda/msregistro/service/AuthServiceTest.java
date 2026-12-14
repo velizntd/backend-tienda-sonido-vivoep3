@@ -1,6 +1,7 @@
 package cl.tienda.msregistro.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -8,22 +9,23 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import cl.tienda.msregistro.client.UsuariosClient;
 import cl.tienda.msregistro.dto.LoginRequest;
 import cl.tienda.msregistro.dto.LoginResponse;
+import cl.tienda.msregistro.dto.RegistroInternoRequest;
 import cl.tienda.msregistro.dto.RegistroRequest;
 import cl.tienda.msregistro.dto.RegistroResponse;
+import cl.tienda.msregistro.dto.UsuarioInterno;
 import cl.tienda.msregistro.exception.CredencialesInvalidasException;
 import cl.tienda.msregistro.exception.DuplicadoException;
 import cl.tienda.msregistro.exception.DatosInvalidosException;
-import cl.tienda.msregistro.model.Usuario;
-import cl.tienda.msregistro.repository.UsuarioRepository;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AuthServiceTest {
 
-    private UsuarioRepository repository;
+    private UsuariosClient usuariosClient;
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
     private AuthService authService;
@@ -31,12 +33,12 @@ class AuthServiceTest {
     @BeforeEach
     void configurar() {
 
-        repository = mock(UsuarioRepository.class);
+        usuariosClient = mock(UsuariosClient.class);
         passwordEncoder = mock(PasswordEncoder.class);
         jwtService = mock(JwtService.class);
 
         authService = new AuthService(
-                repository,
+                usuariosClient,
                 passwordEncoder,
                 jwtService);
     }
@@ -55,17 +57,22 @@ class AuthServiceTest {
                 "Clave123");
     }
 
-    private Usuario crearUsuario(boolean activo) {
+    private UsuarioInterno crearUsuario(boolean activo) {
 
-        Usuario usuario = new Usuario();
-
-        usuario.setId("USR-001");
-        usuario.setCorreo("cliente@ejemplo.cl");
-        usuario.setRol("cliente");
-        usuario.setActivo(activo);
-        usuario.setPasswordHash("hash-prueba");
-
-        return usuario;
+        return new UsuarioInterno(
+                "USR-001",
+                "123456785",
+                "Juan",
+                "Perez",
+                "cliente@ejemplo.cl",
+                LocalDate.of(2000, 5, 10),
+                "Metropolitana",
+                "Santiago",
+                "Calle Ejemplo 123",
+                "cliente",
+                activo,
+                LocalDateTime.now(),
+                "hash-prueba");
     }
 
     @Test
@@ -74,23 +81,24 @@ class AuthServiceTest {
         when(passwordEncoder.encode("Clave123"))
                 .thenReturn("hash-prueba");
 
+        when(usuariosClient.registrar(any(RegistroInternoRequest.class)))
+                .thenReturn(crearUsuario(true));
+
         RegistroResponse respuesta =
                 authService.registrar(datosRegistro());
 
-        ArgumentCaptor<Usuario> captor =
-                ArgumentCaptor.forClass(Usuario.class);
+        ArgumentCaptor<RegistroInternoRequest> captor =
+                ArgumentCaptor.forClass(RegistroInternoRequest.class);
 
-        verify(repository).save(captor.capture());
+        verify(usuariosClient).registrar(captor.capture());
 
-        Usuario guardado = captor.getValue();
+        RegistroInternoRequest enviado = captor.getValue();
 
-        assertNotNull(guardado.getId());
-        assertEquals("123456785", guardado.getRut());
-        assertEquals("cliente", guardado.getRol());
-        assertTrue(guardado.isActivo());
-        assertEquals("hash-prueba", guardado.getPasswordHash());
-        assertNotNull(guardado.getFechaRegistro());
+        assertEquals("123456785", enviado.rut());
+        assertEquals("cliente@ejemplo.cl", enviado.correo());
+        assertEquals("hash-prueba", enviado.passwordHash());
 
+        assertEquals("USR-001", respuesta.id());
         assertEquals("cliente", respuesta.rol());
         assertEquals("cliente@ejemplo.cl", respuesta.correo());
     }
@@ -98,25 +106,27 @@ class AuthServiceTest {
     @Test
     void debeRechazarRutDuplicado() {
 
-        when(repository.existsByRut("123456785"))
-                .thenReturn(true);
+        when(usuariosClient.registrar(any(RegistroInternoRequest.class)))
+                .thenThrow(new DuplicadoException(
+                        "El RUT ya se encuentra registrado"));
 
-        assertThrows(DuplicadoException.class,
+        DuplicadoException error = assertThrows(DuplicadoException.class,
                 () -> authService.registrar(datosRegistro()));
 
-        verify(repository, never()).save(any(Usuario.class));
+        assertEquals("El RUT ya se encuentra registrado", error.getMessage());
     }
 
     @Test
     void debeRechazarCorreoDuplicado() {
 
-        when(repository.existsByCorreo("cliente@ejemplo.cl"))
-                .thenReturn(true);
+        when(usuariosClient.registrar(any(RegistroInternoRequest.class)))
+                .thenThrow(new DuplicadoException(
+                        "El correo ya se encuentra registrado"));
 
-        assertThrows(DuplicadoException.class,
+        DuplicadoException error = assertThrows(DuplicadoException.class,
                 () -> authService.registrar(datosRegistro()));
 
-        verify(repository, never()).save(any(Usuario.class));
+        assertEquals("El correo ya se encuentra registrado", error.getMessage());
     }
 
     @Test
@@ -136,15 +146,15 @@ class AuthServiceTest {
         assertThrows(DatosInvalidosException.class,
                 () -> authService.registrar(request));
 
-        verify(repository, never()).save(any(Usuario.class));
+        verifyNoInteractions(usuariosClient);
     }
 
     @Test
     void debeIniciarSesionCorrectamente() {
 
-        Usuario usuario = crearUsuario(true);
+        UsuarioInterno usuario = crearUsuario(true);
 
-        when(repository.findByCorreo("cliente@ejemplo.cl"))
+        when(usuariosClient.buscarPorCorreo("cliente@ejemplo.cl"))
                 .thenReturn(Optional.of(usuario));
 
         when(passwordEncoder.matches("Clave123", "hash-prueba"))
@@ -166,7 +176,7 @@ class AuthServiceTest {
     @Test
     void debeRechazarContrasenaIncorrecta() {
 
-        when(repository.findByCorreo("cliente@ejemplo.cl"))
+        when(usuariosClient.buscarPorCorreo("cliente@ejemplo.cl"))
                 .thenReturn(Optional.of(crearUsuario(true)));
 
         when(passwordEncoder.matches("Incorrecta", "hash-prueba"))
@@ -184,7 +194,7 @@ class AuthServiceTest {
     @Test
     void debeRechazarUsuarioDesactivado() {
 
-        when(repository.findByCorreo("cliente@ejemplo.cl"))
+        when(usuariosClient.buscarPorCorreo("cliente@ejemplo.cl"))
                 .thenReturn(Optional.of(crearUsuario(false)));
 
         assertThrows(CredencialesInvalidasException.class,
@@ -199,7 +209,7 @@ class AuthServiceTest {
     @Test
     void debeRechazarUsuarioInexistente() {
 
-        when(repository.findByCorreo("cliente@ejemplo.cl"))
+        when(usuariosClient.buscarPorCorreo("cliente@ejemplo.cl"))
                 .thenReturn(Optional.empty());
 
         assertThrows(CredencialesInvalidasException.class,

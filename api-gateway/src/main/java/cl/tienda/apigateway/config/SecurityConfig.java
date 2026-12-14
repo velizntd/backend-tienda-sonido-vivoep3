@@ -64,10 +64,7 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET,
                                 "/api/productos/**",
                                 "/api/categorias/**",
-                                "/api/novedades/**")
-                        .hasAnyRole("cliente", "vendedor", "administrador")
-
-                        .pathMatchers(HttpMethod.GET,
+                                "/api/novedades/**",
                                 "/api/blogs/**")
                         .permitAll()
 

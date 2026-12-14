@@ -8,23 +8,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import cl.tienda.msregistro.client.UsuariosClient;
+import cl.tienda.msregistro.dto.UsuarioInterno;
 import cl.tienda.msregistro.dto.UsuarioResponse;
 import cl.tienda.msregistro.exception.CredencialesInvalidasException;
-import cl.tienda.msregistro.model.Usuario;
-import cl.tienda.msregistro.repository.UsuarioRepository;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class UsuarioActualTest {
 
-    private UsuarioRepository repository;
+    private UsuariosClient usuariosClient;
     private AuthService authService;
 
     @BeforeEach
     void configurar() {
 
-        repository = mock(UsuarioRepository.class);
+        usuariosClient = mock(UsuariosClient.class);
 
         PasswordEncoder passwordEncoder =
                 mock(PasswordEncoder.class);
@@ -32,35 +32,33 @@ class UsuarioActualTest {
         JwtService jwtService = mock(JwtService.class);
 
         authService = new AuthService(
-                repository,
+                usuariosClient,
                 passwordEncoder,
                 jwtService);
     }
 
-    private Usuario crearUsuario(boolean activo) {
+    private UsuarioInterno crearUsuario(boolean activo) {
 
-        Usuario usuario = new Usuario();
-
-        usuario.setId("USR-001");
-        usuario.setRut("123456785");
-        usuario.setNombre("Juan");
-        usuario.setApellidos("Perez");
-        usuario.setCorreo("cliente@ejemplo.cl");
-        usuario.setFechaNacimiento(LocalDate.of(2000, 5, 10));
-        usuario.setRegion("Metropolitana");
-        usuario.setComuna("Santiago");
-        usuario.setDireccion("Calle Ejemplo 123");
-        usuario.setRol("cliente");
-        usuario.setActivo(activo);
-        usuario.setFechaRegistro(LocalDateTime.now());
-
-        return usuario;
+        return new UsuarioInterno(
+                "USR-001",
+                "123456785",
+                "Juan",
+                "Perez",
+                "cliente@ejemplo.cl",
+                LocalDate.of(2000, 5, 10),
+                "Metropolitana",
+                "Santiago",
+                "Calle Ejemplo 123",
+                "cliente",
+                activo,
+                LocalDateTime.now(),
+                "hash-prueba");
     }
 
     @Test
     void debeObtenerUsuarioActual() {
 
-        when(repository.findById("USR-001"))
+        when(usuariosClient.buscarPorId("USR-001"))
                 .thenReturn(Optional.of(crearUsuario(true)));
 
         UsuarioResponse respuesta =
@@ -72,13 +70,13 @@ class UsuarioActualTest {
         assertEquals("cliente", respuesta.rol());
         assertTrue(respuesta.activo());
 
-        verify(repository).findById("USR-001");
+        verify(usuariosClient).buscarPorId("USR-001");
     }
 
     @Test
     void debeRechazarUsuarioInexistente() {
 
-        when(repository.findById("USR-999"))
+        when(usuariosClient.buscarPorId("USR-999"))
                 .thenReturn(Optional.empty());
 
         assertThrows(CredencialesInvalidasException.class,
@@ -88,7 +86,7 @@ class UsuarioActualTest {
     @Test
     void debeRechazarUsuarioDesactivado() {
 
-        when(repository.findById("USR-001"))
+        when(usuariosClient.buscarPorId("USR-001"))
                 .thenReturn(Optional.of(crearUsuario(false)));
 
         assertThrows(CredencialesInvalidasException.class,

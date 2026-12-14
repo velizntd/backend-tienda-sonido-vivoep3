@@ -44,7 +44,7 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**",
                     "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.GET,
-                    "/api/blogs/**").authenticated()
+                    "/api/blogs/**").permitAll()
                 .requestMatchers("/api/blogs/**").hasRole("administrador")
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth

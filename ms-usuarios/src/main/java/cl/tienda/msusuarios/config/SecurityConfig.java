@@ -13,11 +13,15 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.server.resource.authentication.*;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    @Value("${app.internal.service-key:}")
+    private String claveInterna;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http)
@@ -35,6 +39,10 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(roles);
 
         return http
+            .addFilterAfter(
+                new InternalServiceKeyFilter(claveInterna),
+                BearerTokenAuthenticationFilter.class
+            )
             .csrf(csrf -> csrf.disable())
             .httpBasic(basic -> basic.disable())
             .formLogin(form -> form.disable())
@@ -43,6 +51,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/swagger-ui/**",
                     "/swagger-ui.html", "/v3/api-docs/**").permitAll()
+                .requestMatchers("/api/usuarios/interno/**").hasRole("SERVICIO_INTERNO")
                 .requestMatchers("/api/usuarios/**").hasRole("administrador")
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth

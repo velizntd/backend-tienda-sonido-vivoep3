@@ -4,8 +4,9 @@ $raiz = Split-Path -Parent $PSScriptRoot
 
 $env:JWT_SECRET = [Environment]::GetEnvironmentVariable("JWT_SECRET", "User")
 $env:DB_PASSWORD = [Environment]::GetEnvironmentVariable("DB_PASSWORD", "User")
+$env:INTERNAL_SERVICE_KEY = [Environment]::GetEnvironmentVariable("INTERNAL_SERVICE_KEY", "User")
 
-if (!$env:JWT_SECRET -or !$env:DB_PASSWORD) {
+if (!$env:JWT_SECRET -or !$env:DB_PASSWORD -or !$env:INTERNAL_SERVICE_KEY) {
     throw "Primero ejecuta configurar-entorno.ps1"
 }
 

@@ -15,7 +15,16 @@ if ([string]::IsNullOrWhiteSpace($secret)) {
 
 $env:JWT_SECRET = $secret
 
+$claveInterna = [Environment]::GetEnvironmentVariable("INTERNAL_SERVICE_KEY", "User")
+
+if ([string]::IsNullOrWhiteSpace($claveInterna)) {
+    $claveInterna = [guid]::NewGuid().ToString("N")
+}
+
+$env:INTERNAL_SERVICE_KEY = $claveInterna
+
 [Environment]::SetEnvironmentVariable("JWT_SECRET", $env:JWT_SECRET, "User")
 [Environment]::SetEnvironmentVariable("DB_PASSWORD", $env:DB_PASSWORD, "User")
+[Environment]::SetEnvironmentVariable("INTERNAL_SERVICE_KEY", $env:INTERNAL_SERVICE_KEY, "User")
 
 Write-Host "Variables configuradas correctamente." -ForegroundColor Green

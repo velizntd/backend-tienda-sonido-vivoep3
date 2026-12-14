@@ -8,12 +8,7 @@ CREATE TABLE carritos (
         PRIMARY KEY (id),
 
     CONSTRAINT uk_carritos_usuario
-        UNIQUE (usuario_id),
-
-    CONSTRAINT fk_carritos_usuario
-        FOREIGN KEY (usuario_id)
-        REFERENCES usuarios(id)
-        ON DELETE CASCADE
+        UNIQUE (usuario_id)
 
 ) ENGINE = InnoDB
 DEFAULT CHARSET = utf8mb4

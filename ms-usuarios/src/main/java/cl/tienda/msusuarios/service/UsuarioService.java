@@ -12,6 +12,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import cl.tienda.msusuarios.dto.RegistroInternoRequest;
+import cl.tienda.msusuarios.dto.UsuarioInternoResponse;
 import cl.tienda.msusuarios.dto.UsuarioRequest;
 import cl.tienda.msusuarios.dto.UsuarioResponse;
 import cl.tienda.msusuarios.exception.ConflictoException;
@@ -106,6 +108,47 @@ public class UsuarioService {
         validarNoQuitarseAdministrador(id, rol, idAutenticado);
         usuario.setRol(rol);
         return UsuarioResponse.desde(usuarioRepository.save(usuario));
+    }
+
+    @Transactional
+    public UsuarioInternoResponse registrarCliente(RegistroInternoRequest datos) {
+        String correo = normalizarCorreo(datos.correo());
+
+        if (usuarioRepository.existsByRut(datos.rut())) {
+            throw new ConflictoException("El RUT ya se encuentra registrado");
+        }
+        if (usuarioRepository.existsByCorreo(correo)) {
+            throw new ConflictoException("El correo ya se encuentra registrado");
+        }
+
+        Usuario usuario = new Usuario();
+        usuario.setId(UUID.randomUUID().toString());
+        usuario.setRut(datos.rut());
+        usuario.setNombre(datos.nombre());
+        usuario.setApellidos(datos.apellidos());
+        usuario.setCorreo(correo);
+        usuario.setFechaNacimiento(datos.fechaNacimiento());
+        usuario.setRegion(datos.region());
+        usuario.setComuna(datos.comuna());
+        usuario.setDireccion(datos.direccion());
+        usuario.setRol(Roles.CLIENTE);
+        usuario.setActivo(true);
+        usuario.setFechaRegistro(LocalDateTime.now(ZoneOffset.UTC));
+        usuario.setPasswordHash(datos.passwordHash());
+
+        return UsuarioInternoResponse.desde(usuarioRepository.save(usuario));
+    }
+
+    @Transactional(readOnly = true)
+    public UsuarioInternoResponse buscarInternoPorCorreo(String correo) {
+        return usuarioRepository.findByCorreo(normalizarCorreo(correo))
+                .map(UsuarioInternoResponse::desde)
+                .orElseThrow(() -> new RecursoNoEncontradoException("No se encontró el usuario solicitado."));
+    }
+
+    @Transactional(readOnly = true)
+    public UsuarioInternoResponse buscarInternoPorId(String id) {
+        return UsuarioInternoResponse.desde(obtener(id));
     }
 
     private Usuario obtener(String id) {

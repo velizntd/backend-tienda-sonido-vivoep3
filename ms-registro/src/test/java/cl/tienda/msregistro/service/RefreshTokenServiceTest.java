@@ -11,11 +11,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import cl.tienda.msregistro.client.UsuariosClient;
+import cl.tienda.msregistro.dto.UsuarioInterno;
 import cl.tienda.msregistro.exception.CredencialesInvalidasException;
 import cl.tienda.msregistro.model.RefreshToken;
-import cl.tienda.msregistro.model.Usuario;
 import cl.tienda.msregistro.repository.RefreshTokenRepository;
-import cl.tienda.msregistro.repository.UsuarioRepository;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 class RefreshTokenServiceTest {
 
     private RefreshTokenRepository refreshTokenRepository;
-    private UsuarioRepository usuarioRepository;
+    private UsuariosClient usuariosClient;
     private JwtService jwtService;
     private RefreshTokenService service;
 
@@ -33,26 +33,33 @@ class RefreshTokenServiceTest {
         refreshTokenRepository =
                 mock(RefreshTokenRepository.class);
 
-        usuarioRepository =
-                mock(UsuarioRepository.class);
+        usuariosClient =
+                mock(UsuariosClient.class);
 
         jwtService = mock(JwtService.class);
 
         service = new RefreshTokenService(
                 refreshTokenRepository,
-                usuarioRepository,
+                usuariosClient,
                 jwtService);
     }
 
-    private Usuario crearUsuario(boolean activo) {
+    private UsuarioInterno crearUsuario(boolean activo) {
 
-        Usuario usuario = new Usuario();
-
-        usuario.setId("USR-001");
-        usuario.setRol("cliente");
-        usuario.setActivo(activo);
-
-        return usuario;
+        return new UsuarioInterno(
+                "USR-001",
+                "123456785",
+                "Juan",
+                "Perez",
+                "cliente@ejemplo.cl",
+                null,
+                "Metropolitana",
+                "Santiago",
+                "Calle Ejemplo 123",
+                "cliente",
+                activo,
+                LocalDateTime.now(ZoneOffset.UTC),
+                "hash-prueba");
     }
 
     private RefreshToken crearRefreshToken(
@@ -63,7 +70,10 @@ class RefreshTokenServiceTest {
         RefreshToken token = new RefreshToken();
 
         token.setId("TOKEN-001");
-        token.setUsuario(crearUsuario(usuarioActivo));
+        token.setUsuarioId("USR-001");
+
+        when(usuariosClient.buscarPorId("USR-001"))
+                .thenReturn(Optional.of(crearUsuario(usuarioActivo)));
         token.setTokenHash("hash-prueba");
         token.setRevocado(revocado);
 
@@ -83,7 +93,7 @@ class RefreshTokenServiceTest {
     @Test
     void debeGenerarRefreshTokenSeguro() throws Exception {
 
-        when(usuarioRepository.findById("USR-001"))
+        when(usuariosClient.buscarPorId("USR-001"))
                 .thenReturn(Optional.of(crearUsuario(true)));
 
         String tokenOriginal =
@@ -111,7 +121,7 @@ class RefreshTokenServiceTest {
         assertFalse(guardado.isRevocado());
 
         assertEquals("USR-001",
-                guardado.getUsuario().getId());
+                guardado.getUsuarioId());
 
         assertEquals(
                 guardado.getFechaCreacion().plusDays(7),
@@ -121,7 +131,7 @@ class RefreshTokenServiceTest {
     @Test
     void debeGenerarTokensDiferentes() {
 
-        when(usuarioRepository.findById("USR-001"))
+        when(usuariosClient.buscarPorId("USR-001"))
                 .thenReturn(Optional.of(crearUsuario(true)));
 
         String token1 = service.generarToken("USR-001");
@@ -133,7 +143,7 @@ class RefreshTokenServiceTest {
     @Test
     void debeRechazarUsuarioInexistente() {
 
-        when(usuarioRepository.findById("USR-999"))
+        when(usuariosClient.buscarPorId("USR-999"))
                 .thenReturn(Optional.empty());
 
         assertThrows(CredencialesInvalidasException.class,
@@ -145,7 +155,7 @@ class RefreshTokenServiceTest {
     @Test
     void debeRechazarUsuarioDesactivado() {
 
-        when(usuarioRepository.findById("USR-001"))
+        when(usuariosClient.buscarPorId("USR-001"))
                 .thenReturn(Optional.of(crearUsuario(false)));
 
         assertThrows(CredencialesInvalidasException.class,

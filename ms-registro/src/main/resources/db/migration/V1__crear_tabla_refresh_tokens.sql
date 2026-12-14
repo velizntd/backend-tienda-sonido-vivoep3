@@ -10,12 +10,8 @@ CREATE TABLE refresh_tokens (
         PRIMARY KEY (id),
 
     CONSTRAINT uk_refresh_tokens_hash
-        UNIQUE (token_hash),
+        UNIQUE (token_hash)
 
-    CONSTRAINT fk_refresh_tokens_usuario
-        FOREIGN KEY (usuario_id)
-        REFERENCES usuarios(id)
-        ON DELETE CASCADE
 ) ENGINE = InnoDB
 DEFAULT CHARSET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
